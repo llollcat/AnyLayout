@@ -1,0 +1,11 @@
+{
+  "profiles": {
+    "AnyLayout (Package)": {
+      "commandName": "MsixPackage",
+      "doNotLaunchApp": true
+    },
+    "AnyLayout (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}

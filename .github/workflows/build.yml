@@ -26,10 +26,10 @@ jobs:
         run: dotnet restore AnyLayout.sln
 
       - name: Build
-        run: dotnet build AnyLayout.sln -c Release -p:Platform=x64 --no-restore
+        run: dotnet build AnyLayout.sln -c Release -p:Platform=x64 -p:PublishSingleFile=false --no-restore
 
       - name: Publish x64
-        run: dotnet publish AnyLayout\AnyLayout.csproj -c Release -p:Platform=x64 -p:PublishProfile=win-x64 -o artifacts\AnyLayout-win-x64 --no-restore
+        run: dotnet publish AnyLayout\AnyLayout.csproj -c Release -p:Platform=x64 -p:PublishProfile=win-x64 -p:RuntimeIdentifier=win-x64 -p:PublishSingleFile=false -o artifacts\AnyLayout-win-x64 --no-restore
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4

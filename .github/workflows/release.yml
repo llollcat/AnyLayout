@@ -38,13 +38,17 @@ jobs:
             -p:Platform=x64 `
             -p:PublishProfile=win-x64 `
             -p:RuntimeIdentifier=win-x64 `
-            -p:SelfContained=true `
+            -p:SelfContained=false `
             -p:PublishSingleFile=false `
             -p:PublishTrimmed=false `
             -p:PublishReadyToRun=false `
+            -p:DebugType=none `
+            -p:DebugSymbols=false `
             -p:AppxPackage=true `
             -o $out `
             --no-restore
+
+          Remove-Item -Path "$out/*.pdb" -Force -ErrorAction SilentlyContinue
 
           $binManifest = "AnyLayout\bin\x64\Release\net9.0-windows10.0.26100.0\win-x64\AppxManifest.xml"
           Copy-Item -Path $binManifest -Destination (Join-Path $out "AppxManifest.xml") -Force

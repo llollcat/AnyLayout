@@ -10,8 +10,8 @@ permissions:
   contents: write
 
 jobs:
-  windows-x64:
-    name: release-windows-x64
+  msix-x64:
+    name: msix-x64
     runs-on: windows-latest
     timeout-minutes: 15
 
@@ -28,23 +28,54 @@ jobs:
         shell: pwsh
         run: dotnet restore AnyLayout.sln -p:Platform=x64 -p:PublishProfile=win-x64
 
-      - name: Publish x64
-        shell: pwsh
-        run: dotnet publish AnyLayout\AnyLayout.csproj -c Release -p:Platform=x64 -p:PublishProfile=win-x64 -p:RuntimeIdentifier=win-x64 -p:SelfContained=true -p:PublishSingleFile=false -p:PublishTrimmed=false -o artifacts\AnyLayout-win-x64 --no-restore
-
-      - name: Package zip and checksums
+      - name: Publish payload
         shell: pwsh
         run: |
-          $zip = "artifacts/AnyLayout-win-x64.zip"
+          $out = "artifacts/AnyLayout-win-x64"
+
+          dotnet publish AnyLayout\AnyLayout.csproj `
+            -c Release `
+            -p:Platform=x64 `
+            -p:PublishProfile=win-x64 `
+            -p:RuntimeIdentifier=win-x64 `
+            -p:SelfContained=true `
+            -p:PublishSingleFile=false `
+            -p:PublishTrimmed=false `
+            -p:PublishReadyToRun=false `
+            -p:AppxPackage=true `
+            -o $out `
+            --no-restore
+
+          $binManifest = "AnyLayout\bin\x64\Release\net9.0-windows10.0.26100.0\win-x64\AppxManifest.xml"
+          Copy-Item -Path $binManifest -Destination (Join-Path $out "AppxManifest.xml") -Force
+
+      - name: Create MSIX package
+        shell: pwsh
+        run: |
+          $makeAppx = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\MakeAppx.exe" -Recurse -ErrorAction SilentlyContinue |
+            Sort-Object FullName -Descending |
+            Select-Object -First 1 -ExpandProperty FullName
+
+          if (-not $makeAppx) {
+            $makeAppx = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\makeappx.exe" -Recurse -ErrorAction SilentlyContinue |
+              Sort-Object FullName -Descending |
+              Select-Object -First 1 -ExpandProperty FullName
+          }
+
+          if (-not $makeAppx) { throw "MakeAppx.exe not found" }
+
+          & $makeAppx pack /o /d artifacts\AnyLayout-win-x64 /p artifacts\AnyLayout-win-x64.msix
+
+      - name: Checksums
+        shell: pwsh
+        run: |
+          $msix = "artifacts/AnyLayout-win-x64.msix"
           $hashFile = "artifacts/SHA256SUMS.txt"
 
-          Compress-Archive `
-            -Path artifacts\AnyLayout-win-x64\* `
-            -DestinationPath $zip `
-            -Force
+          if (-not (Test-Path $msix)) { throw ".msix package not found" }
 
-          $hash = (Get-FileHash -Algorithm SHA256 -Path $zip).Hash.ToLowerInvariant()
-          "$hash  AnyLayout-win-x64.zip" | Set-Content -Path $hashFile -Encoding utf8
+          $hash = (Get-FileHash -Algorithm SHA256 -Path $msix).Hash.ToLowerInvariant()
+          "$hash  AnyLayout-win-x64.msix" | Set-Content -Path $hashFile -Encoding utf8
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
@@ -54,7 +85,7 @@ jobs:
           generate_release_notes: true
           fail_on_unmatched_files: true
           files: |
-            artifacts/AnyLayout-win-x64.zip
+            artifacts/AnyLayout-win-x64.msix
             artifacts/SHA256SUMS.txt
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -63,5 +94,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: AnyLayout-win-x64
-          path: artifacts\AnyLayout-win-x64
+          path: |
+            artifacts/AnyLayout-win-x64.msix
+            artifacts/SHA256SUMS.txt
           if-no-files-found: error

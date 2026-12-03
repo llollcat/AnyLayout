@@ -4,11 +4,10 @@ on:
   push:
     tags:
       - "v*.*.*"
+  workflow_dispatch:
 
 permissions:
   contents: write
-  id-token: write
-  attestations: write
 
 jobs:
   windows-x64:
@@ -36,8 +35,8 @@ jobs:
       - name: Package zip and checksums
         shell: pwsh
         run: |
-          $zip = "artifacts\AnyLayout-win-x64.zip"
-          $hashFile = "artifacts\SHA256SUMS.txt"
+          $zip = "artifacts/AnyLayout-win-x64.zip"
+          $hashFile = "artifacts/SHA256SUMS.txt"
 
           Compress-Archive `
             -Path artifacts\AnyLayout-win-x64\* `
@@ -47,25 +46,18 @@ jobs:
           $hash = (Get-FileHash -Algorithm SHA256 -Path $zip).Hash.ToLowerInvariant()
           "$hash  AnyLayout-win-x64.zip" | Set-Content -Path $hashFile -Encoding utf8
 
-      - name: Attest build provenance
-        uses: actions/attest-build-provenance@v2
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
         with:
-          subject-path: |
+          tag_name: ${{ github.ref_name }}
+          name: AnyLayout ${{ github.ref_name }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
             artifacts/AnyLayout-win-x64.zip
             artifacts/SHA256SUMS.txt
-
-      - name: Create GitHub Release
-        shell: pwsh
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release create "${{ github.ref_name }}" `
-            artifacts\AnyLayout-win-x64.zip `
-            artifacts\SHA256SUMS.txt `
-            --repo "${{ github.repository }}" `
-            --title "AnyLayout ${{ github.ref_name }}" `
-            --generate-notes `
-            --verify-tag
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4

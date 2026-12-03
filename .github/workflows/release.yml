@@ -1,0 +1,75 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  windows-x64:
+    name: release-windows-x64
+    runs-on: windows-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 9
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Restore
+        shell: pwsh
+        run: dotnet restore AnyLayout.sln -p:Platform=x64 -p:PublishProfile=win-x64
+
+      - name: Publish x64
+        shell: pwsh
+        run: dotnet publish AnyLayout\AnyLayout.csproj -c Release -p:Platform=x64 -p:PublishProfile=win-x64 -p:RuntimeIdentifier=win-x64 -p:SelfContained=true -p:PublishSingleFile=false -p:PublishTrimmed=false -o artifacts\AnyLayout-win-x64 --no-restore
+
+      - name: Package zip and checksums
+        shell: pwsh
+        run: |
+          $zip = "artifacts\AnyLayout-win-x64.zip"
+          $hashFile = "artifacts\SHA256SUMS.txt"
+
+          Compress-Archive `
+            -Path artifacts\AnyLayout-win-x64\* `
+            -DestinationPath $zip `
+            -Force
+
+          $hash = (Get-FileHash -Algorithm SHA256 -Path $zip).Hash.ToLowerInvariant()
+          "$hash  AnyLayout-win-x64.zip" | Set-Content -Path $hashFile -Encoding utf8
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            artifacts/AnyLayout-win-x64.zip
+            artifacts/SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${{ github.ref_name }}" `
+            artifacts\AnyLayout-win-x64.zip `
+            artifacts\SHA256SUMS.txt `
+            --repo "${{ github.repository }}" `
+            --title "AnyLayout ${{ github.ref_name }}" `
+            --generate-notes `
+            --verify-tag
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AnyLayout-win-x64
+          path: artifacts\AnyLayout-win-x64
+          if-no-files-found: error

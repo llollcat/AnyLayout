@@ -1,0 +1,39 @@
+name: build
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-x64:
+    name: windows-x64
+    runs-on: windows-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 9
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Restore
+        run: dotnet restore AnyLayout.sln
+
+      - name: Build
+        run: dotnet build AnyLayout.sln -c Release -p:Platform=x64 --no-restore
+
+      - name: Publish x64
+        run: dotnet publish AnyLayout\AnyLayout.csproj -c Release -p:Platform=x64 -p:PublishProfile=win-x64 -o artifacts\AnyLayout-win-x64 --no-restore
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AnyLayout-win-x64
+          path: artifacts\AnyLayout-win-x64
+          if-no-files-found: error

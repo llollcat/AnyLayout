@@ -13,10 +13,21 @@ namespace AnyLayout;
 /// Converts a wrong-layout query by replacing the palette's search text.
 /// The palette is intentionally kept open so the user can see the results
 /// for the converted query instead of executing the first result blindly.
+///
+/// Hold Shift while invoking to use Russian-to-Latin transliteration instead
+/// of physical QWERTY layout conversion; non-Cyrillic symbols are left unchanged.
 /// </summary>
 internal sealed partial class ReplaceQueryCommand : InvokableCommand
 {
+    private string? _originalQuery;
     private string? _targetQuery;
+    private string? _shiftTargetQuery;
+
+    public string? OriginalQuery
+    {
+        get => Volatile.Read(ref _originalQuery);
+        set => Volatile.Write(ref _originalQuery, value);
+    }
 
     public string? TargetQuery
     {
@@ -24,9 +35,22 @@ internal sealed partial class ReplaceQueryCommand : InvokableCommand
         set => Volatile.Write(ref _targetQuery, value);
     }
 
-    public override ICommandResult Invoke()
+    public string? ShiftTargetQuery
     {
-        var query = TargetQuery;
+        get => Volatile.Read(ref _shiftTargetQuery);
+        set => Volatile.Write(ref _shiftTargetQuery, value);
+    }
+
+    public override ICommandResult Invoke() => InvokeCore();
+
+    public override ICommandResult Invoke(object? sender) => InvokeCore();
+
+    private CommandResult InvokeCore()
+    {
+        var query = KeyboardState.IsShiftPressed()
+            ? ShiftTargetQuery ?? Transliteration.TryTransliterateCyrillic(OriginalQuery ?? string.Empty)
+            : TargetQuery;
+
         if (string.IsNullOrWhiteSpace(query))
         {
             return CommandResult.KeepOpen();

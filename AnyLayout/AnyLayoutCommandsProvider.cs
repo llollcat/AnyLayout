@@ -16,7 +16,7 @@ public partial class AnyLayoutCommandsProvider : CommandProvider
     {
         Id = "AnyLayout";
         DisplayName = "Use any keyboard layout for input";
-        Icon = IconHelpers.FromRelativePath("Assets\\StoreLogo.png");
+        Icon = IconHelpers.FromRelativePath("Assets\\icon.png");
         _commands = [
             new CommandItem(new AnyLayoutPage()) { Title = DisplayName },
         ];
